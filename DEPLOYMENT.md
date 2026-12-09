@@ -1,51 +1,38 @@
 # DEPLOYMENT GUIDE — Ingat.in
 
-Ingat.in dirancang untuk di-deploy secara serverless menggunakan **Neon PostgreSQL (Free Tier)** + **GitHub** + **Vercel** tanpa memerlukan VPS atau laptop pengembang yang terus menyala.
+Ingat.in dirancang untuk di-deploy secara instan ke **Vercel** menggunakan **Vercel Storage (Postgres / Neon Integration)** langsung dari dalam dashboard Vercel—tanpa perlu membuat akun database eksternal terpisah, tanpa menyalin API key database secara manual, dan tanpa VPS.
 
 ---
 
-## 1. Persiapan Basis Data Neon PostgreSQL (Free Tier)
+## 1. Deploy ke Vercel (Cara Paling Mudah — 1 Klik Database di Dalam Vercel)
 
-1. Buat akun gratis di [Neon](https://neon.tech/) dan buat proyek baru di region terdekat (misal: `AWS Asia Pacific (Singapore) - ap-southeast-1`).
-2. Buat database bernama `ingatin`.
-3. Salin dua jenis connection string dari dashboard Neon:
-   - **Pooled Connection** (aktifkan toggle *Connection pooling*):
-     ```text
-     postgresql://neondb_owner:PASSWORD@ep-xxxx-pooler.ap-southeast-1.aws.neon.tech/ingatin?sslmode=require&pgbouncer=true&connection_limit=5
-     ```
-     Gunakan nilai ini sebagai `DATABASE_URL`.
-   - **Direct Connection** (tanpa `-pooler`):
-     ```text
-     postgresql://neondb_owner:PASSWORD@ep-xxxx.ap-southeast-1.aws.neon.tech/ingatin?sslmode=require
-     ```
-     Gunakan nilai ini sebagai `DIRECT_URL`.
+1. Pastikan repositori GitHub `https://github.com/daffataufiq7/ingat.in` sudah terbaru.
+2. Buka **[Vercel Dashboard](https://vercel.com/new)** → pilih **Import** pada repositori **`ingat.in`**.
+3. Isi **Environment Variables** minimal berikut sebelum/sesudah deploy:
+   - `AUTH_SECRET` — string acak 32+ karakter (bisa dibuat lewat `openssl rand -base64 32` atau generator acak)
+   - `AUTH_TRUST_HOST` = `true`
+   - `CRON_SECRET` — string acak 16+ karakter
+   - `WHATSAPP_PROVIDER` = `mock` *(default agar langsung jalan; ubah ke `meta` saat ingin menyambungkan WhatsApp asli)*
+   - `NEXT_PUBLIC_APP_URL` = `https://nama-project-kamu.vercel.app`
+4. Klik **Deploy**.
 
----
-
-## 2. Deployment ke Vercel melalui GitHub
-
-1. Push repositori kode Ingat.in ke GitHub (pastikan `.env` **tidak** ikut ter-commit; hanya `.env.example` yang di-commit).
-2. Buka [Vercel](https://vercel.com/), pilih **Add New Project**, dan impor repositori GitHub tersebut.
-3. Tambahkan seluruh Environment Variables di pengaturan proyek Vercel:
-   - `DATABASE_URL` & `DIRECT_URL` (dari Neon)
-   - `AUTH_SECRET` (minimal 32 karakter acak, misal hasil `openssl rand -base64 32`)
-   - `AUTH_TRUST_HOST="true"`
-   - `NEXT_PUBLIC_APP_URL="https://nama-proyek-anda.vercel.app"`
-   - `CRON_SECRET` (token rahasia kuat; Vercel otomatis mengirimkannya sebagai header `Authorization: Bearer <CRON_SECRET>` saat mengeksekusi Cron Job!)
-   - `WHATSAPP_PROVIDER` (`"mock"` untuk mode simulasi awal, atau `"meta"` beserta kredensial Meta Cloud API bila sudah siap)
-   - Opsional: `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `GEMINI_API_KEY`
-4. Pada pengaturan **Build Command** Vercel (atau jalankan sekali sebelum rilis), jalankan migrasi produksi:
-   ```bash
-   npx prisma migrate deploy && npm run build
-   ```
-5. Klik **Deploy**.
+### Menambahkan Database Langsung di Dalam Vercel (Tanpa Login Eksternal)
+1. Buka proyekmu di **Vercel Dashboard** → klik tab **Storage** → **Create Database** → pilih **Neon (Serverless Postgres)** atau **Prisma Postgres** (tersedia langsung di Marketplace bawaan Vercel dengan satu akun Vercel-mu).
+2. Hubungkan database tersebut ke proyek **`ingat.in`** → Vercel otomatis menyuntikkan variabel **`DATABASE_URL`** ke proyekmu tanpa perlu menyalin API key atau URL secara manual.
+3. Lakukan **Redeploy** satu kali agar skrip `vercel-build` (`prisma generate && prisma migrate deploy && next build`) otomatis membuat seluruh 17 tabel PostgreSQL dan mengaktifkan aplikasi!
 
 ---
 
-## 3. Konfigurasi Penjadwal Pengingat (Vercel Cron)
+## 2. Menyambungkan WhatsApp Asli Setelah Deploy
+Setelah URL Vercel aktif (misalnya `https://ingat-in.vercel.app`):
+1. Ikuti panduan [WHATSAPP_SETUP.md](./WHATSAPP_SETUP.md) dengan Callback URL:
+   `https://ingat-in.vercel.app/api/webhooks/whatsapp`
+2. Tambahkan kredensial Meta (`WHATSAPP_PROVIDER="meta"`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`) di **Vercel Settings → Environment Variables** lalu Redeploy.
 
-Berkas `vercel.json` telah dikonfigurasi agar kompatibel dengan batas paket **Vercel Hobby** (maksimal 1 eksekusi harian per job):
+---
 
+## 3. Penjadwal Pengingat Otomatis (Vercel Cron)
+Berkas `vercel.json` telah dikonfigurasi untuk paket **Vercel Hobby** gratis:
 ```json
 {
   "crons": [
@@ -56,15 +43,5 @@ Berkas `vercel.json` telah dikonfigurasi agar kompatibel dengan batas paket **Ve
   ]
 }
 ```
-- `0 1 * * *` (01:00 UTC) setara dengan **pukul 08:00 WIB (`Asia/Jakarta`)**.
-- Vercel secara otomatis menyertakan header `Authorization: Bearer <CRON_SECRET>` saat memanggil `/api/cron/reminders`.
-- **Keterbatasan Cron Harian**: Jadwal harian memproses pengingat berbasis hari (H-7, H-3, H-2, H-1, Hari H) setiap pagi. Apabila Anda membutuhkan akurasi pengiriman pengingat kustom per menit/jam, tingkatkan ke paket Vercel Pro atau gunakan pemicu HTTP terjadwal eksternal yang memanggil `GET /api/cron/reminders` dengan header `Authorization: Bearer <CRON_SECRET>`.
-
----
-
-## 4. Pemecahan Masalah Umum (Troubleshooting)
-
-- **Error `prepared statement "s0" already exists` (`42P05`)**: Pastikan `DATABASE_URL` menyertakan parameter `?pgbouncer=true` saat terhubung melalui connection pooler Neon.
-- **Webhook Meta mengembalikan `403`**: Periksa kecocokan nilai `WHATSAPP_VERIFY_TOKEN` di Vercel dengan Verify Token pada dashboard Meta.
-- **Webhook Meta mengembalikan `401`**: Pastikan `WHATSAPP_APP_SECRET` berisi App Secret asli dari Meta App Settings > Basic.
-- **Batas Paket Gratis**: Vercel Hobby diperuntukkan bagi penggunaan pribadi/non-komersial. Untuk peluncuran publik komersial, tinjau ketentuan lisensi Vercel Pro dan batas compute-hour Neon Free Tier.
+- `0 1 * * *` (01:00 UTC) berjalan setiap hari sekitar pukul **08.00 WIB (`Asia/Jakarta`)** dan diamankan oleh `CRON_SECRET`.
+- Pengingat jam/menit kustom memerlukan pemicu cron dengan frekuensi lebih tinggi pada paket Vercel Pro atau scheduler HTTP eksternal.
