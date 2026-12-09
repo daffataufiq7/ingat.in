@@ -1,0 +1,15 @@
+import type { MetadataRoute } from "next";
+
+export default function robots(): MetadataRoute.Robots {
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  return {
+    rules: [
+      {
+        userAgent: "*",
+        allow: ["/", "/features", "/how-it-works", "/faq", "/privacy", "/terms", "/login", "/register"],
+        disallow: ["/dashboard", "/dashboard/", "/admin", "/admin/", "/api/"],
+      },
+    ],
+    sitemap: `${baseUrl}/sitemap.xml`,
+  };
+}

@@ -1,0 +1,32 @@
+# Dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# Next.js
+/.next/
+/out/
+next-env.d.ts
+
+# Local databases & test artifacts
+/.pglite-data/
+/.pglite-test-data/
+/playwright-report/
+/test-results/
+/coverage/
+
+# Environment variables (NEVER commit real secrets)
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Build / debug logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.vercel
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
