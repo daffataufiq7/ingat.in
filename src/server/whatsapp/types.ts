@@ -22,6 +22,7 @@ export interface SendReminderParams {
   remainingLabel: string;
   offsetLabel: string;
   userId?: string | null;
+  within24hWindow?: boolean;
 }
 
 export interface WhatsAppProvider {

@@ -187,8 +187,29 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
 
       const payload = await response.json();
       if (!response.ok) {
+        const errCode = payload?.error?.code;
         const errMsg =
           payload?.error?.message || `Meta Template HTTP ${response.status}`;
+
+        // Within Meta's official 24-hour customer service window, free-form text messages
+        // are permitted if the custom utility template has not been created/approved yet.
+        if (
+          params.within24hWindow &&
+          (errCode === 132001 || errCode === 132012 || errCode === 132000)
+        ) {
+          return this.sendTextMessage({
+            to: cleanPhone,
+            body: rendered,
+            userId: params.userId,
+            detectedIntent: "TASK_REMINDER_24H_WINDOW",
+          });
+        }
+
+        const friendlyError =
+          errCode === 132001
+            ? `(#132001) Template '${templateName}' (${templateLanguage}) belum dibuat/disetujui di Meta WhatsApp Manager.`
+            : errMsg;
+
         await db.messageLog.create({
           data: {
             userId: params.userId ?? null,
@@ -199,7 +220,7 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
             detectedIntent: "TASK_REMINDER",
             sanitizedSummary: `Template ${templateName}: ${params.offsetLabel}`,
             deliveryStatus: "FAILED",
-            errorMessage: errMsg,
+            errorMessage: friendlyError,
           },
         });
         return {
@@ -208,7 +229,7 @@ export class MetaWhatsAppProvider implements WhatsAppProvider {
           externalMessageId: null,
           deliveryStatus: "FAILED",
           renderedPreview: rendered,
-          errorMessage: errMsg,
+          errorMessage: friendlyError,
         };
       }
 

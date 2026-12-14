@@ -175,6 +175,11 @@ export async function processDueReminders(options?: {
       continue;
     }
 
+    const within24hWindow = Boolean(
+      waConn.lastInboundAt &&
+        now.getTime() - waConn.lastInboundAt.getTime() < 23 * 60 * 60 * 1000
+    );
+
     const sendRes = await provider.sendReminderMessage({
       to: waConn.phoneNumber,
       userName: rem.user.name,
@@ -183,6 +188,7 @@ export async function processDueReminders(options?: {
       remainingLabel,
       offsetLabel,
       userId: rem.userId,
+      within24hWindow,
     });
 
     if (sendRes.success) {
