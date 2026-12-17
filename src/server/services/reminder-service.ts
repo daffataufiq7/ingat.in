@@ -91,12 +91,28 @@ export async function syncTaskRemindersInTx(params: {
     }
 
     if (plannedSlots.length === 0) {
-      // Today's 08:00 delivery window already passed — schedule IMMEDIATE so it dispatches right away
-      // instead of waiting for tomorrow's daily cron after the deadline has already expired.
-      plannedSlots.push({
-        offset: "IMMEDIATE",
-        scheduledAt: new Date(now.getTime() + 5_000),
-      });
+      // Today's 06:00 delivery window already passed — choose a smart same-day lead time:
+      // 1) 10h before deadline (if > 15m from now)
+      // 2) 3h before deadline (e.g., created at 14:25 for 23:59 -> 20:59 WIB)
+      // 3) 1h before deadline (e.g., created at 21:30 for 23:59 -> 22:59 WIB)
+      // 4) Immediate (if <= 70m before deadline)
+      const tenHoursBefore = new Date(deadlineUtc.getTime() - 10 * 60 * 60 * 1000);
+      const threeHoursBefore = new Date(deadlineUtc.getTime() - 3 * 60 * 60 * 1000);
+      const oneHourBefore = new Date(deadlineUtc.getTime() - 1 * 60 * 60 * 1000);
+      const minLeadMs = now.getTime() + 15 * 60 * 1000;
+
+      if (tenHoursBefore.getTime() > minLeadMs) {
+        plannedSlots.push({ offset: "CUSTOM", scheduledAt: tenHoursBefore });
+      } else if (threeHoursBefore.getTime() > minLeadMs) {
+        plannedSlots.push({ offset: "CUSTOM", scheduledAt: threeHoursBefore });
+      } else if (oneHourBefore.getTime() > now.getTime() + 10 * 60 * 1000) {
+        plannedSlots.push({ offset: "CUSTOM", scheduledAt: oneHourBefore });
+      } else {
+        plannedSlots.push({
+          offset: "IMMEDIATE",
+          scheduledAt: new Date(now.getTime() + 5_000),
+        });
+      }
     }
   }
 

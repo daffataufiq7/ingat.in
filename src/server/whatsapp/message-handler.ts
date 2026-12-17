@@ -446,9 +446,20 @@ export async function handleInboundWhatsAppMessage(params: {
           : null,
       });
 
-      const reminderLabels = created.reminderOffsets
-        .map((r) => REMINDER_OFFSET_SHORT[r] || r)
-        .join(", ");
+      const reminderLabels =
+        created.reminders.length > 0
+          ? Array.from(
+              new Set(
+                created.reminders.map((r) =>
+                  r.offsetType === "CUSTOM"
+                    ? formatDateTimeInTz(r.scheduledAt, userTimezone, true)
+                    : REMINDER_OFFSET_SHORT[r.offsetType] || r.offsetType
+                )
+              )
+            ).join(", ")
+          : created.reminderOffsets
+              .map((r) => REMINDER_OFFSET_SHORT[r] || r)
+              .join(", ");
 
       replyText = [
         "✅ Tugas berhasil ditambahkan!",
