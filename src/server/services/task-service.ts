@@ -14,6 +14,7 @@ import {
   resolveActiveChannelsForUser,
   syncTaskRemindersInTx,
 } from "@/server/services/reminder-service";
+import { processDueReminders } from "@/server/services/reminder-processor";
 import type {
   Prisma,
   RecurrencePattern,
@@ -323,6 +324,34 @@ export async function createUserTask(
     });
   });
 
+  const immediateIds = created.reminders
+    .filter(
+      (r) =>
+        r.status === "PENDING" &&
+        r.scheduledAt.getTime() <= Date.now() + 60_000
+    )
+    .map((r) => r.id);
+
+  if (immediateIds.length > 0) {
+    try {
+      await processDueReminders({
+        reminderIds: immediateIds,
+        now: new Date(Date.now() + 60_000),
+      });
+    } catch (err) {
+      console.error("[task-service] Immediate reminder dispatch failed:", err);
+    }
+    const refreshed = await db.task.findUniqueOrThrow({
+      where: { id: created.id },
+      include: {
+        category: { select: { id: true, name: true, color: true, icon: true } },
+        recurringTask: true,
+        reminders: { orderBy: { scheduledAt: "asc" } },
+      },
+    });
+    return serializeTaskForClient(refreshed, timezone);
+  }
+
   return serializeTaskForClient(created, timezone);
 }
 
@@ -481,6 +510,34 @@ export async function updateUserTask(
       },
     });
   });
+
+  const immediateIds = updated.reminders
+    .filter(
+      (r) =>
+        r.status === "PENDING" &&
+        r.scheduledAt.getTime() <= Date.now() + 60_000
+    )
+    .map((r) => r.id);
+
+  if (immediateIds.length > 0) {
+    try {
+      await processDueReminders({
+        reminderIds: immediateIds,
+        now: new Date(Date.now() + 60_000),
+      });
+    } catch (err) {
+      console.error("[task-service] Immediate reminder dispatch failed:", err);
+    }
+    const refreshed = await db.task.findUniqueOrThrow({
+      where: { id: updated.id },
+      include: {
+        category: { select: { id: true, name: true, color: true, icon: true } },
+        recurringTask: true,
+        reminders: { orderBy: { scheduledAt: "asc" } },
+      },
+    });
+    return serializeTaskForClient(refreshed, timezone);
+  }
 
   return serializeTaskForClient(updated, timezone);
 }

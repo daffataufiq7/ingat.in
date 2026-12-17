@@ -1,6 +1,7 @@
 import { db } from "@/lib/db";
 import { calculateReminderScheduledAt, sanitizeTimezone } from "@/lib/timezone";
 import { AppError } from "@/lib/api-response";
+import { processDueReminders } from "@/server/services/reminder-processor";
 import type { Prisma, ReminderChannel, ReminderOffset } from "@prisma/client";
 
 /**
@@ -90,11 +91,12 @@ export async function syncTaskRemindersInTx(params: {
     }
 
     if (plannedSlots.length === 0) {
-      // Less than today's 08:00 delivery window — schedule immediate/near-term reminder
-      const twoHoursBefore = new Date(deadlineUtc.getTime() - 2 * 60 * 60 * 1000);
-      const immediateAt =
-        twoHoursBefore > now ? twoHoursBefore : new Date(now.getTime() + 15_000);
-      plannedSlots.push({ offset: "IMMEDIATE", scheduledAt: immediateAt });
+      // Today's 08:00 delivery window already passed — schedule IMMEDIATE so it dispatches right away
+      // instead of waiting for tomorrow's daily cron after the deadline has already expired.
+      plannedSlots.push({
+        offset: "IMMEDIATE",
+        scheduledAt: new Date(now.getTime() + 5_000),
+      });
     }
   }
 
@@ -251,7 +253,7 @@ export async function createManualReminder(
 
   const idempotencyKey = `${task.id}:${input.channel}:${input.offsetType}:${scheduledUtc.toISOString()}`;
 
-  return db.reminder.upsert({
+  const created = await db.reminder.upsert({
     where: { idempotencyKey },
     create: {
       taskId: task.id,
@@ -268,6 +270,27 @@ export async function createManualReminder(
       retryCount: 0,
       lastError: null,
     },
+    include: {
+      task: { select: { id: true, title: true, deadline: true } },
+    },
+  });
+
+  if (
+    input.offsetType === "IMMEDIATE" ||
+    scheduledUtc.getTime() <= Date.now() + 60_000
+  ) {
+    try {
+      await processDueReminders({
+        reminderIds: [created.id],
+        now: new Date(Date.now() + 60_000),
+      });
+    } catch (err) {
+      console.error("[reminder-service] Immediate dispatch error:", err);
+    }
+  }
+
+  return db.reminder.findUniqueOrThrow({
+    where: { id: created.id },
     include: {
       task: { select: { id: true, title: true, deadline: true } },
     },

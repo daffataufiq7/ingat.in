@@ -21,9 +21,13 @@ export interface ReminderBatchResult {
 export async function processDueReminders(options?: {
   now?: Date;
   batchSize?: number;
+  reminderIds?: string[];
+  lookaheadMinutes?: number;
 }): Promise<ReminderBatchResult> {
   const now = options?.now ?? new Date();
   const batchSize = options?.batchSize ?? 50;
+  const lookaheadMinutes = options?.lookaheadMinutes ?? 15;
+  const cutoff = new Date(now.getTime() + lookaheadMinutes * 60 * 1000);
   const provider = getWhatsAppProvider();
 
   // Recover any stale PROCESSING jobs stuck > 15 minutes due to serverless timeout
@@ -38,11 +42,12 @@ export async function processDueReminders(options?: {
     },
   });
 
-  // Also include reminders scheduled within the current daily window (up to +30 min buffer for 08:00 WIB daily cron)
+  // Include reminders scheduled up to +15 min ahead so slight cron clock drift never delays a day's batch by 24h
   const candidates = await db.reminder.findMany({
     where: {
       status: "PENDING",
-      scheduledAt: { lte: now },
+      scheduledAt: { lte: cutoff },
+      ...(options?.reminderIds?.length ? { id: { in: options.reminderIds } } : {}),
     },
     include: {
       task: true,
