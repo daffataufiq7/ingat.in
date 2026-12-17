@@ -311,7 +311,7 @@ export function TaskFormDialog({
 
           <div className="space-y-2 rounded-xl border border-border bg-muted/40 p-3.5">
             <Label className="text-xs font-semibold">
-              Jadwal Pengingat Otomatis (dikirim sekitar pukul 08.00 waktu lokal)
+              Jadwal Pengingat Otomatis (dikirim mulai pukul 06.00 waktu lokal)
             </Label>
             <div className="flex flex-wrap gap-3 pt-1">
               {REMINDER_CHOICES.map((choice) => {

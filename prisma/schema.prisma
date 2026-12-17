@@ -163,7 +163,7 @@ model UserSettings {
   defaultCategoryId      String?
   defaultPriority        TaskPriority     @default(MEDIUM)
   defaultReminderOffsets ReminderOffset[] @default([H_2])
-  defaultReminderHour    Int              @default(8)
+  defaultReminderHour    Int              @default(6)
   inAppNotifications     Boolean          @default(true)
   whatsappNotifications  Boolean          @default(true)
   deadlineAlertEnabled   Boolean          @default(true)

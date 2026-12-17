@@ -30,7 +30,7 @@ export async function syncTaskRemindersInTx(params: {
     offsets,
     customReminderAt,
     timezone,
-    deliveryHour = 8,
+    deliveryHour = 6,
     channels,
     now = new Date(),
   } = params;
@@ -160,7 +160,7 @@ export async function resolveActiveChannelsForUser(
   return {
     channels,
     timezone: sanitizeTimezone(settings?.timezone),
-    deliveryHour: settings?.defaultReminderHour ?? 8,
+    deliveryHour: settings?.defaultReminderHour ?? 6,
   };
 }
 

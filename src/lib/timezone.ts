@@ -216,7 +216,7 @@ export function calculateReminderScheduledAt(params: {
     deadlineUtc,
     offset,
     timezone,
-    deliveryHour = 8,
+    deliveryHour = 6,
     customReminderAt,
     now = new Date(),
   } = params;

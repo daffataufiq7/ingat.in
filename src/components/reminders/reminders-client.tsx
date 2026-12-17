@@ -189,7 +189,7 @@ export function RemindersClient({
             Informasi Penjadwalan Pengingat Harian (08.00 WIB)
           </p>
           <p className="leading-relaxed opacity-90">
-            Pada arsitektur gratis Vercel Hobby, antrean pengingat diproses dalam batch harian sekitar pukul <strong>08.00 WIB</strong> (<code>0 1 * * *</code> UTC). Pengingat kustom pada jam/menit spesifik membutuhkan pemicu penjadwal (cron) dengan frekuensi lebih rapat.
+            Pada arsitektur gratis Vercel Hobby, antrean pengingat diproses dalam batch harian mulai pukul <strong>06.00 WIB</strong> (<code>0 23 * * *</code> UTC). Pengingat kustom pada jam/menit spesifik membutuhkan pemicu penjadwal (cron) dengan frekuensi lebih rapat.
             {isSimulationMode &&
               " Saat ini provider WhatsApp berada dalam Mode Simulasi Lokal."}
           </p>
